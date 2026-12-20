@@ -1,0 +1,45 @@
+- Nikto v2.6.1/
++ Target Host: 192.168.56.103
++ Target Port: 80
++ GET /bWAPP/documents/: Directory indexing found. See: CWE-548: 
++ GET /robots.txt: Entry '/documents/' is returned a non-forbidden or redirect HTTP code (200). See: https://portswigger.net/kb/issues/00600600_robots-txt-file: 
++ GET /robots.txt: Entry '/admin/' is returned a non-forbidden or redirect HTTP code (200). See: https://portswigger.net/kb/issues/00600600_robots-txt-file: 
++ GET /bWAPP/passwords/: Directory indexing found. See: CWE-548: 
++ GET /robots.txt: Entry '/passwords/' is returned a non-forbidden or redirect HTTP code (200). See: https://portswigger.net/kb/issues/00600600_robots-txt-file: 
++ GET /bWAPP/images/: Directory indexing found. See: CWE-548: 
++ GET /robots.txt: Entry '/images/' is returned a non-forbidden or redirect HTTP code (200). See: https://portswigger.net/kb/issues/00600600_robots-txt-file: 
++ GET /robots.txt: contains 5 entries which should be manually viewed. See: https://developer.mozilla.org/en-US/docs/Glossary/Robots.txt: 
++ GET /bWAPP/login.php: Cookie PHPSESSID created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/images: IP address found in the 'location' header. The IP is "127.0.1.1". See: https://portswigger.net/kb/issues/00600300_private-ip-addresses-disclosed: 
++ GET /images: The web server may reveal its internal or real IP in the Location header via a request to with HTTP/1.0. The value is "127.0.1.1". See: CVE-2000-0649: 
++ GET /bWAPP/: Suggested security header missing: permissions-policy. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permissions-Policy: 
++ GET /bWAPP/: Suggested security header missing: x-content-type-options. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options: 
++ GET /bWAPP/: Suggested security header missing: strict-transport-security. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security: 
++ GET /bWAPP/: Suggested security header missing: referrer-policy. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy: 
++ GET /bWAPP/: Suggested security header missing: content-security-policy. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP: 
++ GET /bWAPP/web.config: ASP config file is accessible.
++ GET /bWAPP/test.php?%3CSCRIPT%3Ealert('Vulnerable')%3C%2FSCRIPT%3E=x: OmniHTTPD's test.php is vulnerable to Cross Site Scripting (XSS). See: CVE-2002-1455: 
++ GET /bWAPP/phpinfo.php: Output from the phpinfo() function was found.
++ GET /bWAPP/apps/: Directory indexing found. See: CWE-548: 
++ GET /bWAPP/apps/: This might be interesting.
++ GET /bWAPP/db/: Directory indexing found. See: CWE-548: 
++ GET /bWAPP/db/: This might be interesting.
++ GET /bWAPP/passwords/: This might be interesting.
++ GET /bWAPP/stylesheets/: Directory indexing found. See: CWE-548: 
++ GET /bWAPP/stylesheets/: This might be interesting.
++ GET /bWAPP/admin/index.php: This might be interesting: has been seen in web logs from an unknown scanner.
++ GET /bWAPP/phpinfo.php: PHP is installed, and a test script which runs phpinfo() was found. This gives a lot of system information. See: CWE-552: 
++ GET /bWAPP/admin/phpinfo.php: Output from the phpinfo() function was found.
++ GET /bWAPP/admin/phpinfo.php: Immobilier allows phpinfo() to be run. See: https://vulners.com/osvdb/OSVDB:35877: 
++ GET /bWAPP/config.inc: DotBr 0.1 configuration file includes usernames and passwords. See: OSVDB-5092: 
++ GET /bWAPP/update.php: Cookie admin created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/update.php: Cookie movie_genre created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/update.php: Cookie secret created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/update.php: Cookie top_security created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/update.php: Cookie top_security_nossl created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/update.php: Cookie top_security_ssl created without the httponly flag. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies: 
++ GET /bWAPP/install.php: install.php file found.
++ GET /bWAPP/login.php: Admin login page/section found.
++ GET /bWAPP/test.php: This might be interesting.
++ GET /bWAPP/: X-Frame-Options header is deprecated and was replaced with the Content-Security-Policy HTTP header with the frame-ancestors directive. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options: 
++ GET /bWAPP/: The X-Content-Type-Options header is not set. This could allow the user agent to render the content of the site in a different fashion to the MIME type. See: https://www.netsparker.com/web-vulnerability-scanner/vulnerabilities/missing-content-type-header/: 

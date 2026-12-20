@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ethical Hacking and VAPT - Course-End Project</title>
+<style>
+body{font-family:Arial,sans-serif;line-height:1.55;color:#222;max-width:980px;margin:40px auto;padding:0 24px}
+h1{font-size:32px;border-bottom:3px solid #1f4e78;padding-bottom:10px}
+h2{font-size:24px;color:#1f4e78;margin-top:34px;border-bottom:1px solid #bbb;padding-bottom:6px}
+h3{font-size:19px;color:#333;margin-top:26px}
+pre{background:#f3f5f7;border-left:4px solid #1f4e78;padding:14px;overflow:auto}
+code{font-family:Consolas,monospace}
+blockquote{border-left:4px solid #d97706;background:#fff7ed;padding:10px 16px}
+figure{margin:26px 0;text-align:center}
+img{max-width:100%;height:auto;border:1px solid #bbb}
+figcaption{font-size:14px;color:#555;margin-top:8px}
+hr{margin:34px 0;border:0;border-top:1px solid #bbb}
+@media print{body{margin:0;max-width:none;padding:18px}a{color:#000}}
+</style>
+</head>
+<body><h1>Ethical Hacking and VAPT</h1>
+<h2>Course-End Project</h2>
+<p><strong>Project:</strong> Installing and Using OpenVAS for Vulnerability Scanning on Windows and Linux Systems  </p>
+<p><strong>Detailed scope:</strong> OS Command Injection in Linux-based web applications  </p>
+<p><strong>Tools:</strong> Kali Linux, Bee-Box, bWAPP, Nikto, VirtualBox/VMware  </p>
+<p><strong>Prepared for:</strong> Course-end project submission</p>
+<hr>
+<h2>1. Executive Summary</h2>
+<p>This project recreates a controlled corporate-style lab in which a Kali Linux</p>
+<p>attacker machine and a Bee-Box target machine are placed on the same private</p>
+<p>network. The target hosts bWAPP, a deliberately vulnerable web application.</p>
+<p>The assessment demonstrates:</p>
+<p>1. Lab deployment and network connectivity.</p>
+<p>2. Access to bWAPP and selection of the OS Command Injection modules.</p>
+<p>3. Surface-level web scanning with Nikto.</p>
+<p>4. Direct OS command injection using shell metacharacters.</p>
+<p>5. Blind OS command injection using delays and filesystem artifacts.</p>
+<p>6. Risk analysis and secure coding remediation.</p>
+<p>The project follows the detailed Tasks section in the supplied problem</p>
+<p>statement. The PDF title mentions OpenVAS, but the objectives and all four</p>
+<p>tasks specifically require Kali Linux, Bee-Box, bWAPP, and Nikto. Therefore,</p>
+<p>this report uses Nikto for the required web scan and explains OpenVAS as an</p>
+<p>optional broader vulnerability-management extension.</p>
+<blockquote><strong>Authorization notice:</strong> Run these procedures only in an isolated lab that</blockquote>
+<blockquote>you own or have explicit permission to test. Do not use these payloads</blockquote>
+<blockquote>against systems without written authorization.</blockquote>
+<hr>
+<h2>2. Project Objectives</h2>
+<ul>
+<li>Demonstrate identification of OS command injection weaknesses.</li>
+<li>Demonstrate direct command execution and blind command execution.</li>
+<li>Use Nikto to identify outdated software, exposed files, and insecure HTTP</li>
+</ul>
+<p>  configuration.</p>
+<ul>
+<li>Explain impact, evidence, and remediation.</li>
+<li>Apply secure input validation and command construction practices.</li>
+</ul>
+<hr>
+<h2>3. Lab Architecture</h2>
+<pre><code>+----------------------+       Host-Only Network       +----------------------+
+| Kali Linux           |&lt;----------------------------&gt;| Bee-Box              |
+| Attacker             |      192.168.56.0/24         | Target               |
+| 192.168.56.102       |                              | 192.168.56.101       |
++----------------------+                              +----------------------+
+                                                              |
+                                                              | Apache + bWAPP
+                                                              | 192.168.56.101/bWAPP/
+                                                              +----------------------+</code></pre>
+<p>Recommended VM network settings:</p>
+<ul>
+<li>Both VMs: <strong>Host-only Adapter</strong> or an isolated internal network.</li>
+<li>Disable NAT or bridged access for the target VM.</li>
+<li>Use a non-routable private subnet such as <code>192.168.56.0/24</code>.</li>
+<li>Assign static addresses for repeatable evidence.</li>
+</ul>
+<hr>
+<h2>4. Prerequisites</h2>
+<h3>Kali Linux</h3>
+<ul>
+<li>Kali Linux VM with network access.</li>
+<li><code>nikto</code>, <code>curl</code>, and <code>nmap</code> installed.</li>
+<li>User with <code>sudo</code> privileges.</li>
+</ul>
+<p>Install missing tools:</p>
+<pre><code>sudo apt update
+sudo apt install -y nikto curl nmap</code></pre>
+<h3>Bee-Box</h3>
+<ul>
+<li>Bee-Box VM with Apache and bWAPP.</li>
+<li>The target VM is reachable from Kali.</li>
+<li>Apache is running.</li>
+</ul>
+<h3>Suggested IP addresses</h3>
+<pre><code>Kali:    192.168.56.102
+Bee-Box: 192.168.56.101</code></pre>
+<p>Replace these addresses with the addresses assigned by your VM manager.</p>
+<hr>
+<h2>5. Task 1 - Set Up the Lab Environment</h2>
+<h3>5.1 Configure the VM network</h3>
+<p>1. In VirtualBox or VMware, create an isolated host-only network.</p>
+<p>2. Attach Kali Linux and Bee-Box to the same host-only adapter.</p>
+<p>3. Disable the target VM's Internet-facing network adapter.</p>
+<p>4. Start both VMs.</p>
+<h3>5.2 Configure Kali Linux</h3>
+<pre><code>ip address
+sudo ip address add 192.168.56.102/24 dev eth0
+sudo ip link set eth0 up
+ip route</code></pre>
+<p>If the VM manager provides DHCP, use:</p>
+<pre><code>sudo dhclient -v</code></pre>
+<h3>5.3 Configure Bee-Box</h3>
+<p>Bee-Box may use a legacy network interface name. Confirm the interface and</p>
+<p>address:</p>
+<pre><code>ifconfig
+sudo ifconfig eth0 192.168.56.101 netmask 255.255.255.0 up</code></pre>
+<p>On newer Bee-Box images:</p>
+<pre><code>ip address
+sudo ip address add 192.168.56.101/24 dev eth0</code></pre>
+<h3>5.4 Verify connectivity</h3>
+<p>On Kali:</p>
+<pre><code>ping -c 4 192.168.56.101
+sudo nmap -sV -p 80 192.168.56.101
+curl -I http://192.168.56.101/</code></pre>
+<p>Expected evidence:</p>
+<ul>
+<li>Four successful ICMP replies.</li>
+<li>Port 80 is open.</li>
+<li>HTTP response headers are returned.</li>
+<li>No Internet routing is required.</li>
+</ul>
+<h3>5.5 Start Apache and bWAPP</h3>
+<p>On Bee-Box:</p>
+<pre><code>sudo service apache2 start
+sudo service apache2 status
+sudo netstat -tulpn | grep :80</code></pre>
+<p>The bWAPP URL should be:</p>
+<pre><code>http://192.168.56.101/bWAPP/</code></pre>
+<hr>
+<h2>6. Task 2 - Access bWAPP and Select the Module</h2>
+<p>1. Open the bWAPP URL in Kali's browser.</p>
+<p>2. Log in with the bWAPP default credentials:</p>
+<pre><code>Username: bee
+Password: bug</code></pre>
+<p>3. Select <strong>low</strong> security for controlled exploitation.</p>
+<p>4. Open the <strong>OS Command Injection</strong> module.</p>
+<p>5. Open the <strong>OS Command Injection - Blind</strong> module separately.</p>
+<p>The login page and blind module are shown in the supplied problem statement:</p>
+<figure><img src="evidence/bwapp-login-reference.jpg" alt="bWAPP login page reference"><figcaption>bWAPP login page reference</figcaption></figure>
+<figure><img src="evidence/os-command-injection-blind-reference.jpg" alt="OS Command Injection - Blind reference"><figcaption>OS Command Injection - Blind reference</figcaption></figure>
+<h3>6.1 Direct module behavior</h3>
+<p>The direct module accepts an IP address and returns command output. It is</p>
+<p>normally used to ping a host. At low security, the application passes the</p>
+<p>user-supplied value to a shell command without adequate validation.</p>
+<h3>6.2 Blind module behavior</h3>
+<p>The blind module does not return command output. Verification therefore uses:</p>
+<ul>
+<li>A delay (<code>sleep</code>) to confirm command execution.</li>
+<li>A filesystem artifact (<code>touch</code>) to confirm execution.</li>
+<li>A second request or server-side check to verify the artifact.</li>
+</ul>
+<hr>
+<h2>7. Task 3 - Scan with Nikto</h2>
+<p>Run Nikto from Kali against the Bee-Box web server:</p>
+<pre><code>nikto -h http://192.168.56.101 -o nikto-beebox.txt -Format txt</code></pre>
+<p>For a more focused HTTP scan:</p>
+<pre><code>nikto -h http://192.168.56.101/bWAPP/ \
+  -o nikto-bwapp.txt -Format txt</code></pre>
+<p>Optional structured output:</p>
+<pre><code>nikto -h http://192.168.56.101/bWAPP/ \
+  -o nikto-bwapp.csv -Format csv</code></pre>
+<p>Review:</p>
+<ul>
+<li>Server banner and software version.</li>
+<li>Missing security headers.</li>
+<li>Directory indexing.</li>
+<li>Exposed administrative or backup files.</li>
+<li>Outdated components.</li>
+<li><code>robots.txt</code>, test pages, and debug endpoints.</li>
+</ul>
+<p>Save the output:</p>
+<pre><code>mkdir -p evidence
+nikto -h http://192.168.56.101/bWAPP/ \
+  -o evidence/nikto-bwapp.txt -Format txt</code></pre>
+<p>Nikto is a surface-level scanner. A clean Nikto result does not prove that</p>
+<p>the application is secure. The command-injection test is a separate</p>
+<p>application-layer validation.</p>
+<hr>
+<h2>8. Task 4 - Direct OS Command Injection</h2>
+<p>In the <strong>OS Command Injection</strong> module, enter a valid-looking target followed</p>
+<p>by a shell metacharacter and command.</p>
+<h3>8.1 Pipe payload</h3>
+<pre><code>127.0.0.1 | whoami</code></pre>
+<p>Expected result:</p>
+<ul>
+<li>The ping result is shown.</li>
+<li>The current OS account is also shown.</li>
+<li>The account is commonly <code>www-data</code> in a Linux Apache/PHP deployment.</li>
+</ul>
+<h3>8.2 AND payload</h3>
+<pre><code>127.0.0.1 &amp;&amp; id</code></pre>
+<p>Expected result:</p>
+<ul>
+<li><code>id</code> output includes the web-server account and groups.</li>
+</ul>
+<h3>8.3 Semicolon payload</h3>
+<pre><code>127.0.0.1; ls -la</code></pre>
+<p>Expected result:</p>
+<ul>
+<li>Directory listing output appears after the ping operation.</li>
+</ul>
+<h3>8.4 Direct execution evidence</h3>
+<p>Capture:</p>
+<ul>
+<li>The browser request with the payload visible.</li>
+<li>The response showing <code>whoami</code>, <code>id</code>, or <code>ls</code>.</li>
+<li>The bWAPP security level set to low.</li>
+<li>The target IP and module name.</li>
+</ul>
+<p>Do not include passwords or unrelated system data in the submission.</p>
+<hr>
+<h2>9. Blind OS Command Injection</h2>
+<p>Use the <strong>OS Command Injection - Blind</strong> module.</p>
+<h3>9.1 Timing confirmation</h3>
+<p>Payload:</p>
+<pre><code>127.0.0.1; sleep 5</code></pre>
+<p>Expected result:</p>
+<ul>
+<li>The response arrives approximately five seconds later.</li>
+<li>The delay is consistent across repeated tests.</li>
+</ul>
+<p>To reduce false positives, compare against a normal request:</p>
+<pre><code>127.0.0.1</code></pre>
+<p>If normal response time is near 1 second and the payload takes near 6 seconds,</p>
+<p>the delay supports command execution.</p>
+<h3>9.2 Filesystem artifact</h3>
+<p>Payload:</p>
+<pre><code>127.0.0.1; touch /tmp/bwapp_cmd_injection_test</code></pre>
+<p>On Bee-Box, verify:</p>
+<pre><code>ls -l /tmp/bwapp_cmd_injection_test
+stat /tmp/bwapp_cmd_injection_test</code></pre>
+<p>Expected result:</p>
+<ul>
+<li>The file exists.</li>
+<li>Its timestamp is close to the test time.</li>
+</ul>
+<h3>9.3 Content artifact</h3>
+<p>Payload:</p>
+<pre><code>127.0.0.1; echo bwapp-command-injection &gt; /tmp/bwapp_cmd_injection_result</code></pre>
+<p>On Bee-Box:</p>
+<pre><code>cat /tmp/bwapp_cmd_injection_result</code></pre>
+<p>Expected result:</p>
+<pre><code>bwapp-command-injection</code></pre>
+<h3>9.4 Clean up</h3>
+<p>On Bee-Box:</p>
+<pre><code>sudo rm -f /tmp/bwapp_cmd_injection_test
+sudo rm -f /tmp/bwapp_cmd_injection_result</code></pre>
+<hr>
+<h2>10. Evidence Checklist</h2>
+<p>Capture the following evidence in a local <code>evidence/</code> folder:</p>
+<p>1. <code>01-kali-beebox-network.png</code> - IP addresses and connectivity.</p>
+<p>2. <code>02-bwapp-login.png</code> - Login page and low security level.</p>
+<p>3. <code>03-direct-module.png</code> - Direct module and payload.</p>
+<p>4. <code>04-direct-whoami.png</code> - <code>whoami</code> response.</p>
+<p>5. <code>05-direct-id.png</code> - <code>id</code> response.</p>
+<p>6. <code>06-direct-ls.png</code> - <code>ls</code> response.</p>
+<p>7. <code>07-blind-module.png</code> - Blind module and payload.</p>
+<p>8. <code>08-blind-delay.png</code> - Timing comparison.</p>
+<p>9. <code>09-blind-artifact.png</code> - File exists on Bee-Box.</p>
+<p>10. <code>10-nikto-output.png</code> - Nikto findings.</p>
+<p>11. <code>11-nikto-output.txt</code> - Full Nikto text output.</p>
+<p>12. <code>12-mitigation-validation.png</code> - Blocked payload response.</p>
+<p>For each screenshot, include:</p>
+<ul>
+<li>Date and time.</li>
+<li>Target IP.</li>
+<li>Module name.</li>
+<li>Test payload.</li>
+<li>Result.</li>
+</ul>
+<hr>
+<h2>11. Findings and Risk Analysis</h2>
+<h3>Finding 1 - OS command injection</h3>
+<p><strong>Severity:</strong> Critical  </p>
+<p><strong>Affected module:</strong> OS Command Injection and OS Command Injection - Blind  </p>
+<p><strong>Security level:</strong> Low</p>
+<p>The application passes attacker-controlled input to a shell command. Shell</p>
+<p>metacharacters such as <code>|</code>, <code>&amp;&amp;</code>, and <code>;</code> allow commands to be appended to</p>
+<p>the intended ping operation.</p>
+<p><strong>Impact</strong></p>
+<ul>
+<li>Unauthorized command execution as the web-server account.</li>
+<li>Disclosure of system account and group information.</li>
+<li>Read access to application files and configuration.</li>
+<li>Creation or modification of files.</li>
+<li>Potential lateral movement or full server compromise.</li>
+</ul>
+<h3>Finding 2 - Surface-level server exposure</h3>
+<p>Nikto may identify an outdated server banner, insecure headers, exposed files,</p>
+<p>or directory listings. These findings increase attack surface but are not by</p>
+<p>themselves proof of command injection.</p>
+<h3>Finding 3 - Blind vulnerability</h3>
+<p>The blind module does not print command output. Nevertheless, timing and</p>
+<p>filesystem artifacts demonstrate execution. This makes blind command</p>
+<p>injection difficult to detect from a browser response alone.</p>
+<hr>
+<h2>12. Mitigation - Secure Coding</h2>
+<p>The primary fix is to avoid a shell and pass each command argument separately.</p>
+<p>The following PHP example uses <code>proc_open()</code> with an argument array:</p>
+<pre><code>&lt;?php
+$target = $_POST['target'] ?? '';
+
+if (!filter_var($target, FILTER_VALIDATE_IP)) {
+    http_response_code(400);
+    exit('Invalid IP address.');
+}
+
+$command = ['ping', '-c', '1', '-W', '2', $target];
+$descriptors = [
+    0 =&gt; ['pipe', 'r'],
+    1 =&gt; ['pipe', 'w'],
+    2 =&gt; ['pipe', 'w'],
+];
+
+$process = proc_open($command, $descriptors, $pipes);
+
+if (!is_resource($process)) {
+    http_response_code(500);
+    exit('Unable to execute ping.');
+}
+
+fclose($pipes[0]);
+$output = stream_get_contents($pipes[1]);
+$errors = stream_get_contents($pipes[2]);
+fclose($pipes[1]);
+fclose($pipes[2]);
+$status = proc_close($process);
+
+if ($status !== 0) {
+    http_response_code(500);
+    exit('Ping failed.');
+}
+
+echo htmlspecialchars($output, ENT_QUOTES, 'UTF-8');</code></pre>
+<p>For PHP versions that do not support argument arrays, use a strict allowlist</p>
+<p>and <code>escapeshellarg()</code>:</p>
+<pre><code>$target = $_POST['target'] ?? '';
+
+if (!filter_var($target, FILTER_VALIDATE_IP)) {
+    exit('Invalid IP address.');
+}
+
+$safeTarget = escapeshellarg($target);
+$command = &quot;ping -c 1 -W 2 &quot; . $safeTarget;
+exec($command, $output, $status);</code></pre>
+<p>This compatible fallback is safer than concatenating raw input, but a</p>
+<p>separate-argument API is preferred where available.</p>
+<p>The secure example is included as:</p>
+<pre><code>lab/secure_ping.php</code></pre>
+<hr>
+<h2>13. Additional Hardening</h2>
+<ul>
+<li>Run Apache/PHP with the least-privileged account.</li>
+<li>Remove write access to application directories for the web account.</li>
+<li>Disable unused PHP functions where operationally possible.</li>
+<li>Keep Apache, PHP, and Linux packages patched.</li>
+<li>Remove exposed test pages, backup files, and debug endpoints.</li>
+<li>Add security headers and disable verbose server banners.</li>
+<li>Use a Web Application Firewall as defense in depth, not as a replacement</li>
+</ul>
+<p>  for secure coding.</p>
+<ul>
+<li>Log command execution attempts and alert on shell metacharacters.</li>
+<li>Restrict outbound network access from the web tier.</li>
+<li>Use a system-level security control such as AppArmor or SELinux.</li>
+</ul>
+<hr>
+<h2>14. Validation of the Mitigation</h2>
+<p>After applying the secure code:</p>
+<p>1. Submit a valid IP address such as <code>127.0.0.1</code>.</p>
+<p>2. Verify that the ping operation succeeds.</p>
+<p>3. Submit each malicious payload:</p>
+<pre><code>127.0.0.1 | whoami
+127.0.0.1 &amp;&amp; id
+127.0.0.1; ls
+127.0.0.1; sleep 5</code></pre>
+<p>Expected result:</p>
+<ul>
+<li>The application returns HTTP 400 for invalid input.</li>
+<li>No command output appears.</li>
+<li>No delay occurs.</li>
+<li>No artifact file is created.</li>
+<li>The application log records the rejected input.</li>
+</ul>
+<hr>
+<h2>15. Optional OpenVAS Extension</h2>
+<p>The supplied title mentions OpenVAS. OpenVAS can be added as an optional</p>
+<p>broader vulnerability-management scan:</p>
+<pre><code>sudo apt update
+sudo apt install -y gvm
+sudo gvm-setup
+sudo gvm-start</code></pre>
+<p>OpenVAS is not a substitute for the required Nikto and bWAPP tests. It may</p>
+<p>provide host and service-level findings, while Nikto verifies the web server</p>
+<p>and bWAPP verifies application-layer command injection.</p>
+<hr>
+<h2>16. Conclusion</h2>
+<p>The project demonstrates the complete workflow required by the problem</p>
+<p>statement:</p>
+<ul>
+<li>Kali Linux and Bee-Box are placed on an isolated private network.</li>
+<li>bWAPP is accessed and the OS Command Injection modules are selected.</li>
+<li>Nikto scans the target for surface-level web weaknesses.</li>
+<li>Direct injection demonstrates command output through <code>whoami</code>, <code>id</code>, and</li>
+</ul>
+<p>  <code>ls</code>.</p>
+<ul>
+<li>Blind injection demonstrates execution through timing and filesystem</li>
+</ul>
+<p>  artifacts.</p>
+<ul>
+<li>Secure coding removes shell interpretation and validates IP input.</li>
+</ul>
+<p>The critical finding is that shell metacharacters are interpreted by the</p>
+<p>server. The appropriate mitigation is strict input validation plus</p>
+<p>separate-argument command execution, with least-privilege and patching as</p>
+<p>additional defense-in-depth controls.</p>
+<hr>
+<h2>17. References</h2>
+<ul>
+<li>OWASP: OS Command Injection</li>
+<li>OWASP: Command Injection Prevention Cheat Sheet</li>
+<li>Nikto project documentation</li>
+<li>Kali Linux documentation</li>
+<li>bWAPP project documentation</li>
+<li>Bee-Box / Metasploitable test environment documentation</li>
+<li>PHP <code>filter_var</code>, <code>proc_open</code>, and <code>escapeshellarg</code> documentation</li>
+</ul>
+<hr>
+<h2>Appendix A - Exact Command List</h2>
+<pre><code># Kali network
+ip address
+sudo ip address add 192.168.56.102/24 dev eth0
+sudo ip link set eth0 up
+
+# Connectivity
+ping -c 4 192.168.56.101
+sudo nmap -sV -p 80 192.168.56.101
+curl -I http://192.168.56.101/
+
+# Nikto
+mkdir -p evidence
+nikto -h http://192.168.56.101/bWAPP/ \
+  -o evidence/nikto-bwapp.txt -Format txt
+
+# Direct payloads
+127.0.0.1 | whoami
+127.0.0.1 &amp;&amp; id
+127.0.0.1; ls -la
+
+# Blind payloads
+127.0.0.1; sleep 5
+127.0.0.1; touch /tmp/bwapp_cmd_injection_test
+127.0.0.1; echo bwapp-command-injection \
+  &gt; /tmp/bwapp_cmd_injection_result
+
+# Bee-Box verification
+ls -l /tmp/bwapp_cmd_injection_test
+cat /tmp/bwapp_cmd_injection_result
+
+# Cleanup
+sudo rm -f /tmp/bwapp_cmd_injection_test
+sudo rm -f /tmp/bwapp_cmd_injection_result</code></pre></body>
+</html>

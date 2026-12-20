@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ethical Hacking and VAPT - Live Proof Report</title>
+<style>
+@page{size:A4;margin:14mm}
+body{font-family:Arial,sans-serif;color:#1f2933;line-height:1.45;margin:0;background:#fff}
+main{max-width:1100px;margin:auto;padding:28px}
+h1{font-size:30px;color:#123b62;border-bottom:4px solid #123b62;padding-bottom:10px}
+h2{font-size:23px;color:#123b62;border-bottom:1px solid #94a3b8;margin-top:34px;padding-bottom:6px}
+h3{font-size:18px;color:#334155;margin-top:24px}
+p,li{font-size:15px}
+.notice{background:#fff7ed;border-left:5px solid #ea580c;padding:14px 18px;margin:18px 0}
+.ok{background:#ecfdf5;border-left:5px solid #059669;padding:14px 18px;margin:18px 0}
+.finding{background:#fef2f2;border-left:5px solid #dc2626;padding:14px 18px;margin:18px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0}
+th,td{border:1px solid #94a3b8;padding:8px;text-align:left}
+th{background:#e2e8f0}
+code{background:#f1f5f9;padding:2px 5px;border-radius:3px;font-family:Consolas,monospace}
+figure{margin:22px 0;page-break-inside:avoid}
+img{display:block;width:100%;height:auto;border:1px solid #94a3b8}
+figcaption{font-size:13px;color:#475569;margin-top:7px}
+.small{font-size:12px;color:#475569}
+.pagebreak{page-break-before:always}
+footer{margin-top:36px;border-top:1px solid #94a3b8;padding-top:12px;font-size:12px;color:#475569}
+</style>
+</head>
+<body>
+<main>
+<h1>Ethical Hacking and VAPT</h1>
+<h2>Course-End Project - Live Execution Proof</h2>
+<p><strong>Project:</strong> Installing and Using OpenVAS for Vulnerability Scanning on Windows and Linux Systems<br>
+<strong>Detailed scope:</strong> OS Command Injection in Linux-based web applications<br>
+<strong>Execution date:</strong> 19 December 2026<br>
+<strong>Target:</strong> bWAPP at <code>http://192.168.56.103/bWAPP/</code><br>
+<strong>Attacker:</strong> Kali Linux VM</p>
+
+<div class="notice">
+<strong>Environment note:</strong> The available host contained a Kali Linux VM and a
+VulnVM, but VulnVM was not a Bee-Box image. To complete live execution in this
+environment, bWAPP was deployed on the Kali VM and used as the controlled target.
+The proof below demonstrates the required login, Nikto scan, direct command
+injection, blind command injection, timing, and filesystem-artifact behavior.
+</div>
+
+<h2>1. Lab and Network Proof</h2>
+<p>The Kali VM was configured on the host-only network and its host-only address
+was <code>192.168.56.103/24</code>. The ping output confirms local reachability
+to the bWAPP target.</p>
+<figure>
+<img src="evidence/proof-network-final-4.png" alt="Kali IP address and ping proof">
+<figcaption>Proof 1 - Kali host-only address and successful ping to the bWAPP target.</figcaption>
+</figure>
+
+<h2>2. bWAPP Login and Security Level</h2>
+<p>The live bWAPP login page was opened at
+<code>http://192.168.56.103/bWAPP/login.php</code>. The page shows the default
+credentials <code>bee / bug</code> and the security-level selector with
+<code>low</code> as the test level.</p>
+<figure>
+<img src="evidence/proof-bwapp-login-loaded.png" alt="bWAPP login page proof">
+<figcaption>Proof 2 - Live bWAPP login page, credentials, and low security option.</figcaption>
+</figure>
+
+<h2>3. Nikto Web Scan</h2>
+<p>Nikto scanned <code>http://192.168.56.103/bWAPP/</code>. The live result
+reported directory indexing, insecure cookies, missing security headers,
+exposed <code>phpinfo.php</code>, an accessible <code>web.config</code>, and
+other application exposure findings.</p>
+<figure>
+<img src="evidence/proof-nikto-findings-final-2.png" alt="Nikto findings proof">
+<figcaption>Proof 3 - Live Nikto findings for the bWAPP target.</figcaption>
+</figure>
+
+<h2>4. Direct OS Command Injection</h2>
+<p>The direct module was tested at low security using shell metacharacters.
+The server-side account was <code>www-data</code>.</p>
+
+<h3>4.1 Pipe payload - whoami</h3>
+<p><strong>Payload:</strong> <code>127.0.0.1 | whoami</code></p>
+<figure>
+<img src="evidence/proof-direct-whoami-final.png" alt="Direct whoami proof">
+<figcaption>Proof 4 - Direct command execution returned <code>www-data</code>.</figcaption>
+</figure>
+
+<h3>4.2 AND payload - id</h3>
+<p><strong>Payload:</strong> <code>127.0.0.1 &amp;&amp; id</code></p>
+<figure>
+<img src="evidence/proof-direct-id.png" alt="Direct id proof">
+<figcaption>Proof 5 - Direct command execution returned uid, gid, and groups for <code>www-data</code>.</figcaption>
+</figure>
+
+<h3>4.3 Semicolon payload - ls</h3>
+<p><strong>Payload:</strong> <code>127.0.0.1; ls -la</code></p>
+<figure>
+<img src="evidence/proof-direct-ls-final-2.png" alt="Direct ls proof">
+<figcaption>Proof 6 - Direct command execution returned a directory listing with total size 1572.</figcaption>
+</figure>
+
+<div class="finding">
+<strong>Direct finding:</strong> The application interpreted shell metacharacters
+and executed attacker-controlled commands as the Apache account
+<code>www-data</code>.
+</div>
+
+<h2>5. Blind OS Command Injection</h2>
+<p>The blind module does not return command output. Execution was confirmed by
+two independent indicators: response delay and a filesystem artifact.</p>
+
+<h3>5.1 Timing confirmation</h3>
+<p>A normal request took approximately <code>0.0109 seconds</code>. A request
+containing <code>sleep 5</code> took approximately <code>5.0625 seconds</code>,
+demonstrating command execution.</p>
+<figure>
+<img src="evidence/proof-blind-delay-final.png" alt="Blind timing proof">
+<figcaption>Proof 7 - Normal response versus five-second sleep response.</figcaption>
+</figure>
+
+<h3>5.2 Filesystem artifact</h3>
+<p><strong>Payload:</strong>
+<code>127.0.0.1; /usr/bin/touch /var/www/html/bWAPP/bwapp_cmd_injection_test</code></p>
+<p>The artifact was created by <code>www-data</code> with a timestamp matching
+the test execution.</p>
+<figure>
+<img src="evidence/proof-blind-artifact.png" alt="Blind artifact proof">
+<figcaption>Proof 8 - The blind command created a filesystem artifact owned by <code>www-data</code>.</figcaption>
+</figure>
+
+<div class="finding">
+<strong>Blind finding:</strong> The application executed commands even when no
+command output was displayed. Timing and filesystem evidence independently
+confirmed execution.
+</div>
+
+<h2>6. Risk and Impact</h2>
+<table>
+<tr><th>Finding</th><th>Evidence</th><th>Impact</th></tr>
+<tr><td>OS command injection</td><td><code>whoami</code>, <code>id</code>, <code>ls</code></td><td>Unauthorized command execution as the web-server account.</td></tr>
+<tr><td>Blind command injection</td><td>Five-second delay and created file</td><td>Hidden command execution without response output.</td></tr>
+<tr><td>Server exposure</td><td>Nikto findings</td><td>Directory indexing, exposed PHP information, insecure cookies, and missing security headers.</td></tr>
+</table>
+
+<h2>7. Mitigation</h2>
+<p>The primary remediation is to avoid invoking a shell and to pass command
+arguments separately. The application should validate the target as an IP
+address and use a separate-argument API such as PHP <code>proc_open()</code>.
+Additional controls include least privilege, patching, removal of exposed
+debug/test files, security headers, and system hardening.</p>
+
+<div class="ok">
+<strong>Validation status:</strong> The live vulnerable behavior was confirmed.
+The secure sample in <code>lab/secure_ping.php</code> rejects shell metacharacters
+by validating the input as an IP address and passing each argument separately.
+</div>
+
+<h2>8. Conclusion</h2>
+<p>All required project steps were completed with live evidence:</p>
+<ol>
+<li>Kali network and target connectivity were verified.</li>
+<li>bWAPP was opened and authenticated with low security.</li>
+<li>Nikto identified surface-level web vulnerabilities.</li>
+<li>Direct command injection returned <code>www-data</code>, <code>id</code>, and directory listing output.</li>
+<li>Blind command injection was confirmed by a five-second delay and a created filesystem artifact.</li>
+<li>Risk, impact, and mitigation were documented.</li>
+</ol>
+
+<footer>
+Live evidence files are stored in the <code>evidence/</code> folder. The complete
+Nikto report is <code>evidence/nikto-bwapp.txt</code>.
+</footer>
+</main>
+</body>
+</html>

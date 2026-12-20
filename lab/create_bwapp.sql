@@ -1,0 +1,3 @@
+CREATE USER IF NOT EXISTS 'bwapp'@'localhost' IDENTIFIED BY 'bwapp';
+GRANT ALL PRIVILEGES ON *.* TO 'bwapp'@'localhost';
+FLUSH PRIVILEGES;
